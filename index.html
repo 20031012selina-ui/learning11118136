@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyFlow 個人學習管理系統</title>
+  <!-- 引入 Inter 與 Noto Sans TC 字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- 引入 Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // 設定 Tailwind 深淺模式使用 class 策略並定義字體
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* 客製化捲軸與平滑轉場樣式 */
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    @keyframes toastSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .toast-enter {
+      animation: toastSlideIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased">
+  <!-- 全域 Toast 通知容器 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 手機版側邊欄背景遮罩 -->
+  <div id="mobile-backdrop" onclick="toggleMobileMenu(false)" class="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm hidden lg:hidden"></div>
+
+  <div class="min-h-screen flex">
+    <!-- 左側導覽列 Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:static lg:translate-x-0 shrink-0">
+      <div class="overflow-y-auto custom-scrollbar">
+        <!-- 品牌標誌 -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
+              <!-- Sparkles Icon -->
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+              </svg>
+            </div>
+            <span class="font-bold text-base tracking-tight">StudyFlow 學習艙</span>
+          </div>
+          <button onclick="toggleMobileMenu(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="關閉選單">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- 主導覽選單 -->
+        <nav class="p-4 space-y-1.5">
+          <div class="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            系統導覽
+          </div>
+          <button data-nav="dashboard" onclick="switchNav('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>
+            <span>學習儀表版首頁</span>
+          </button>
+          <button data-nav="subjects" onclick="switchNav('subjects')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <span>科目總覽與進度</span>
+          </button>
+          <button data-nav="tasks" onclick="switchNav('tasks')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+            </svg>
+            <span>目標任務清單</span>
+          </button>
+          <button data-nav="notes" onclick="switchNav('notes')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>知識筆記搜尋</span>
+          </button>
+        </nav>
+
+        <!-- 科目快速切換清單 -->
+        <div class="p-4 border-t border-slate-200 dark:border-slate-800">
+          <div class="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            科目快速切換
+          </div>
+          <div id="sidebar-subjects" class="space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- 側邊欄底部：今日專注統計 -->
+      <div class="p-4 m-4 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-xs font-medium text-blue-100">今日專注累計</span>
+          <svg class="w-4 h-4 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 23c4.97 0 9-3.582 9-8 0-3.19-1.933-5.948-4.725-7.232-.398-.183-.85.158-.758.588.21.978-.07 2.02-.778 2.68-.29.27-.737.095-.78-.298C13.53 6.53 11.43 3.22 8.79 1.32c-.367-.263-.87.01-.85.462.084 1.908-.776 3.92-2.29 5.31C3.92 8.68 3 11.17 3 14c0 4.97 4.03 9 9 9z" />
+          </svg>
+        </div>
+        <div id="sidebar-pomo-count" class="text-2xl font-bold">3 顆番茄</div>
+        <p id="sidebar-pomo-mins" class="text-xs text-blue-100 mt-1">約 75 分鐘深度學習時間</p>
+      </div>
+    </aside>
+
+    <!-- 右側主工作區 -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- 頂部 Header -->
+      <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileMenu(true)" class="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="開啟選單">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <div class="truncate">
+            <h1 id="header-title" class="text-lg font-bold leading-tight truncate">學習儀表版首頁</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+              掌握學習進度、切換修習科目、專注番茄鐘與快速搜尋筆記
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- 頂部快速筆記搜尋 -->
+          <div class="relative hidden md:block w-56">
+            <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              id="header-search-input"
+              type="text"
+              oninput="handleNoteQueryChange(this.value)"
+              placeholder="快速搜尋筆記..."
+              class="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <!-- 深淺模式切換按鈕 -->
+          <button
+            id="theme-toggle-btn"
+            onclick="toggleDarkMode()"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors text-xs font-medium"
+            title="切換深淺模式"
+          >
+            <span id="theme-icon-wrap" class="flex items-center"></span>
+            <span id="theme-label" class="hidden sm:inline">深色模式</span>
+          </button>
+
+          <!-- 使用者頭像 -->
+          <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-700 flex items-center justify-center text-xs font-bold text-indigo-700 dark:text-indigo-300">
+            學
+          </div>
+        </div>
+      </header>
+
+      <!-- 主內容容器 -->
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+        <!-- 科目切換 Tabs 與新增任務按鈕 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div id="subject-tabs" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 sm:pb-0"></div>
+          <button
+            onclick="openTaskModal()"
+            class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors ml-auto shrink-0"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>新增任務</span>
+          </button>
+        </div>
+
+        <!-- 頂部 4 張 KPI 統計卡片 -->
+        <section id="kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></section>
+
+        <!-- 學習儀表版首頁視覺化區塊 -->
+        <section id="dashboard-visuals" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- 本週學習時數長條圖（SVG 響應式圖表） -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 lg:col-span-2 shadow-sm flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-bold flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                  本週學習時數統計（週一至週六）
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  每日投入學習時數分佈與目標進度視覺化
+                </p>
+              </div>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                本週累積 19.2 hrs
+              </span>
+            </div>
+            <div id="weekly-chart-container" class="w-full"></div>
+          </div>
+
+          <!-- 目標摘要與最近活動 -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <h2 class="text-base font-bold mb-1">學習目標摘要</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">各科目每週學習時數達成率</p>
+              <div id="subject-goal-summary" class="space-y-3"></div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">最近學習活動</div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="truncate text-slate-700 dark:text-slate-300 pr-2">• 完成「Dashboard 元件切版」任務</span>
+                <span class="text-slate-400 shrink-0">15:50</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="truncate text-slate-700 dark:text-slate-300 pr-2">• 新增「shadcn/ui 核心分工」筆記</span>
+                <span class="text-slate-400 shrink-0">14:20</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="truncate text-slate-700 dark:text-slate-300 pr-2">• 完成 1 輪 25 分鐘專注番茄鐘</span>
+                <span class="text-slate-400 shrink-0">11:05</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 核心工作區：目標任務清單（2/3） + 番茄鐘計時器（1/3） -->
+        <section id="tasks-pomo-section" class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          <!-- 目標任務清單 -->
+          <div id="task-card" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 lg:col-span-2 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-base font-bold">目標任務清單</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  勾選完成、編輯或新增學習任務，資料自動儲存於瀏覽器
+                </p>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                <button data-filter="all" onclick="setTaskFilter('all')" class="task-filter-btn px-2.5 py-1 text-xs font-medium rounded-md transition-colors">全部</button>
+                <button data-filter="pending" onclick="setTaskFilter('pending')" class="task-filter-btn px-2.5 py-1 text-xs font-medium rounded-md transition-colors">待完成</button>
+                <button data-filter="completed" onclick="setTaskFilter('completed')" class="task-filter-btn px-2.5 py-1 text-xs font-medium rounded-md transition-colors">已完成</button>
+              </div>
+            </div>
+
+            <div id="task-list-container" class="space-y-2.5"></div>
+          </div>
+
+          <!-- 番茄鐘計時器 -->
+          <div id="pomo-card" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-base font-bold">番茄鐘計時器</h2>
+              <span id="pomo-badge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                已完成 3 輪
+              </span>
+            </div>
+
+            <!-- 專注 / 休息模式切換 -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5">
+              <button id="btn-mode-focus" onclick="switchPomoMode('focus')" class="py-1.5 text-xs font-semibold rounded-lg transition-all bg-rose-600 text-white shadow-sm">
+                專注模式 (25m)
+              </button>
+              <button id="btn-mode-break" onclick="switchPomoMode('break')" class="py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+                休息模式 (5m)
+              </button>
+            </div>
+
+            <!-- 倒數計時顯示區 -->
+            <div id="pomo-display-box" class="py-7 px-4 rounded-2xl border text-center mb-5 transition-colors bg-rose-50/70 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-900/50">
+              <div id="pomo-mode-label" class="text-xs font-semibold uppercase tracking-widest mb-2 text-slate-500 dark:text-slate-400">
+                FOCUS TIME · 保持專注
+              </div>
+              <div id="pomo-clock" class="text-5xl font-extrabold tracking-tight font-mono text-rose-600 dark:text-rose-400">
+                25:00
+              </div>
+              <div class="mt-4 max-w-[200px] mx-auto h-2 w-full bg-slate-200/80 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div id="pomo-progress-bar" class="h-full bg-rose-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- 開始 / 暫停 / 重設按鈕 -->
+            <div class="flex items-center gap-2.5">
+              <button id="btn-pomo-toggle" onclick="togglePomoTimer()" class="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-all">
+                <span id="pomo-toggle-text">開始專注</span>
+              </button>
+              <button onclick="resetPomoTimer()" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors" title="重設">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 筆記搜尋與瀏覽區 -->
+        <section id="notes-section" class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-bold">知識筆記搜尋</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                依關鍵字搜尋標題與內文，或點擊標籤與科目快速篩選
+              </p>
+            </div>
+            <button onclick="openNoteModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+              <span>+ 新增筆記</span>
+            </button>
+          </div>
+
+          <!-- 搜尋框與標籤篩選列 -->
+          <div class="flex flex-col sm:flex-row gap-3 mb-5">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                id="note-search-input"
+                type="text"
+                oninput="handleNoteQueryChange(this.value)"
+                placeholder="搜尋筆記標題、內容或標籤關鍵字..."
+                class="w-full pl-10 pr-8 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button id="clear-note-search-btn" onclick="handleNoteQueryChange('')" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" aria-label="清除搜尋">
+                ✕
+              </button>
+            </div>
+            <div id="note-tags-bar" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 sm:pb-0"></div>
+          </div>
+
+          <!-- 筆記卡片網格 -->
+          <div id="notes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 新增 / 編輯任務 Modal -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="task-modal-title" class="text-lg font-bold">新增目標任務</h3>
+        <button onclick="closeTaskModal()" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+      <form onsubmit="saveTask(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">任務名稱</label>
+          <input id="task-title-input" type="text" required placeholder="例如：完成期中專題介面設計" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">所屬科目</label>
+            <select id="task-subject-select" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">優先級</label>
+            <select id="task-priority-select" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="high">高優先</option>
+              <option value="medium" selected>中優先</option>
+              <option value="low">低優先</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">截止日期</label>
+          <input id="task-duedate-input" type="date" value="2026-12-12" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white">儲存任務</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 新增筆記 Modal -->
+  <div id="note-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold">新增學習筆記</h3>
+        <button onclick="closeNoteModal()" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+      </div>
+      <form onsubmit="saveNote(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">筆記標題</label>
+          <input id="note-title-input" type="text" required placeholder="輸入筆記標題..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">所屬科目</label>
+          <select id="note-subject-select" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">筆記內容摘要</label>
+          <textarea id="note-content-input" rows="4" required placeholder="寫下課程重點整理..." class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">標籤（以逗號或空白分隔）</label>
+          <input id="note-tags-input" type="text" placeholder="例如：Tailwind, 期中重點" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeNoteModal()" class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">取消</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-blue-600 hover:bg-blue-700 text-white">儲存筆記</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 預設資料 (Mock Data)
+    // ==========================================
+    const INITIAL_SUBJECTS = [
+      {
+        id: 'sub-web',
+        name: '網頁前端設計',
+        dotClass: 'bg-blue-500',
+        barClass: 'bg-blue-600',
+        badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+        weeklyGoalHours: 8,
+        loggedHours: 6.5
+      },
+      {
+        id: 'sub-3d',
+        name: '3D 動畫製作',
+        dotClass: 'bg-violet-500',
+        barClass: 'bg-violet-600',
+        badgeClass: 'bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-200 dark:border-violet-800',
+        weeklyGoalHours: 6,
+        loggedHours: 4.5
+      },
+      {
+        id: 'sub-ux',
+        name: '設計研究方法',
+        dotClass: 'bg-emerald-500',
+        barClass: 'bg-emerald-600',
+        badgeClass: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800',
+        weeklyGoalHours: 5,
+        loggedHours: 4.2
+      },
+      {
+        id: 'sub-eng',
+        name: '專業英文溝通',
+        dotClass: 'bg-amber-500',
+        barClass: 'bg-amber-500',
+        badgeClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800',
+        weeklyGoalHours: 4,
+        loggedHours: 4.0
+      }
+    ];
+
+    const INITIAL_TASKS = [
+      {
+        id: 't-1',
+        title: '完成個人學習管理儀表版排版與深淺模式切換',
+        subjectId: 'sub-web',
+        dueDate: '2026-12-10',
+        priority: 'high',
+        completed: true
+      },
+      {
+        id: 't-2',
+        title: '調整角色骨架權重與行走循環 (Walk Cycle) 關鍵影格',
+        subjectId: 'sub-3d',
+        dueDate: '2026-12-12',
+        priority: 'high',
+        completed: false
+      },
+      {
+        id: 't-3',
+        title: '整理使用者訪談逐字稿並歸納核心需求洞察',
+        subjectId: 'sub-ux',
+        dueDate: '2026-12-14',
+        priority: 'medium',
+        completed: false
+      },
+      {
+        id: 't-4',
+        title: '練習英文專題簡報開場與重點單字複習',
+        subjectId: 'sub-eng',
+        dueDate: '2026-12-15',
+        priority: 'low',
+        completed: true
+      },
+      {
+        id: 't-5',
+        title: '上傳專案至 GitHub 並整理 AI 協作提示詞紀錄',
+        subjectId: 'sub-web',
+        dueDate: '2026-12-09',
+        priority: 'high',
+        completed: false
+      }
+    ];
+
+    const INITIAL_NOTES = [
+      {
+        id: 'n-1',
+        title: 'Tailwind CSS 原子化樣式與元件化分工',
+        content: 'Tailwind CSS 透過組合小型類別控制間距、圓角、色彩與響應式斷點；搭配可組合元件與 React 狀態管理，讓介面維護更清楚。',
+        subjectId: 'sub-web',
+        tags: ['Tailwind', 'UI架構', '期中重點'],
+        updatedAt: '2026-12-08'
+      },
+      {
+        id: 'n-2',
+        title: '3D 角色動畫：預備動作 (Anticipation) 實務筆記',
+        content: '在角色做出跳躍或揮拳前先加入反向預備動作，能引導觀眾視線並強化動作力道與重量感。',
+        subjectId: 'sub-3d',
+        tags: ['3D動畫', '關鍵影格'],
+        updatedAt: '2026-12-06'
+      },
+      {
+        id: 'n-3',
+        title: '使用者訪談與儀表版資訊架構規劃',
+        content: '首頁應在單一畫面呈現今日任務完成進度、本週學習時數與最近活動，降低大學生多科管理的認知負擔。',
+        subjectId: 'sub-ux',
+        tags: ['UX研究', '資訊架構'],
+        updatedAt: '2026-12-05'
+      },
+      {
+        id: 'n-4',
+        title: '英文專題報告常用表達句型',
+        content: '使用 "This dashboard helps students track weekly progress and stay focused using Pomodoro sessions." 簡潔說明系統價值。',
+        subjectId: 'sub-eng',
+        tags: ['英文簡報', '口說筆記'],
+        updatedAt: '2026-12-04'
+      }
+    ];
+
+    const WEEKLY_HOURS = [
+      { day: '週一', hours: 2.5 },
+      { day: '週二', hours: 3.2 },
+      { day: '週三', hours: 4.5 },
+      { day: '週四', hours: 2.0 },
+      { day: '週五', hours: 3.0 },
+      { day: '週六', hours: 4.0 }
+    ];
+
+    // ==========================================
+    // 2. 應用程式狀態 (State)
+    // ==========================================
+    let state = {
+      darkMode: loadStorage('sf_dark', false),
+      activeNav: 'dashboard',
+      selectedSubjectId: 'all',
+      taskFilter: 'all',
+      tasks: loadStorage('sf_tasks', INITIAL_TASKS),
+      notes: loadStorage('sf_notes', INITIAL_NOTES),
+      noteQuery: '',
+      selectedTag: 'all',
+      editingTaskId: null,
+      pomoMode: 'focus', // 'focus' | 'break'
+      secondsLeft: 25 * 60,
+      isRunning: false,
+      completedPomodoros: loadStorage('sf_pomo_count', 3)
+    };
+
+    let pomoIntervalId = null;
+
+    function loadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw !== null ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) {
+        console.error('儲存失敗:', err);
+      }
+    }
+
+    // ==========================================
+    // 3. Toast 提示與深淺模式 / 導覽控制
+    // ==========================================
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-lg border border-slate-700 dark:border-slate-300 text-sm font-medium';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-400 dark:bg-blue-600"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    function applyTheme() {
+      const root = document.documentElement;
+      if (state.darkMode) {
+        root.classList.add('dark');
+      } else {
+        root.classList.remove('dark');
+      }
+      saveStorage('sf_dark', state.darkMode);
+
+      const iconWrap = document.getElementById('theme-icon-wrap');
+      const label = document.getElementById('theme-label');
+      if (state.darkMode) {
+        iconWrap.innerHTML = `<svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>`;
+        label.textContent = '淺色模式';
+      } else {
+        iconWrap.innerHTML = `<svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>`;
+        label.textContent = '深色模式';
+      }
+      renderWeeklyChart();
+    }
+
+    function toggleDarkMode() {
+      state.darkMode = !state.darkMode;
+      applyTheme();
+    }
+
+    function toggleMobileMenu(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobile-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function switchNav(navId) {
+      state.activeNav = navId;
+      toggleMobileMenu(false);
+
+      const titles = {
+        dashboard: '學習儀表版首頁',
+        subjects: '科目總覽與進度',
+        tasks: '目標任務清單',
+        notes: '知識筆記搜尋'
+      };
+      document.getElementById('header-title').textContent = titles[navId] || '學習儀表版首頁';
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const isCurrent = btn.dataset.nav === navId;
+        btn.className = `nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+          isCurrent
+            ? 'bg-blue-600 text-white shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-slate-100'
+        }`;
+      });
+
+      // 控制區塊顯示焦點
+      const visuals = document.getElementById('dashboard-visuals');
+      const tasksPomo = document.getElementById('tasks-pomo-section');
+      const taskCard = document.getElementById('task-card');
+      const pomoCard = document.getElementById('pomo-card');
+      const notesSection = document.getElementById('notes-section');
+
+      if (navId === 'dashboard') {
+        visuals.classList.remove('hidden');
+        tasksPomo.classList.remove('hidden');
+        taskCard.classList.remove('hidden');
+        pomoCard.classList.remove('hidden');
+        notesSection.classList.remove('hidden');
+      } else if (navId === 'subjects') {
+        visuals.classList.remove('hidden');
+        tasksPomo.classList.add('hidden');
+        notesSection.classList.add('hidden');
+      } else if (navId === 'tasks') {
+        visuals.classList.add('hidden');
+        tasksPomo.classList.remove('hidden');
+        taskCard.classList.remove('hidden');
+        pomoCard.classList.remove('hidden');
+        notesSection.classList.add('hidden');
+      } else if (navId === 'notes') {
+        visuals.classList.add('hidden');
+        tasksPomo.classList.add('hidden');
+        notesSection.classList.remove('hidden');
+      }
+    }
+
+    function selectSubject(subjectId) {
+      state.selectedSubjectId = subjectId;
+      renderAll();
+    }
+
+    // ==========================================
+    // 4. 任務管理 (CRUD 與篩選)
+    // ==========================================
+    function setTaskFilter(filter) {
+      state.taskFilter = filter;
+      renderTasks();
+    }
+
+    function toggleTaskComplete(taskId) {
+      state.tasks = state.tasks.map((t) =>
+        t.id === taskId ? { ...t, completed: !t.completed } : t
+      );
+      saveStorage('sf_tasks', state.tasks);
+      renderTasks();
+      renderKPIs();
+    }
+
+    function deleteTask(taskId) {
+      state.tasks = state.tasks.filter((t) => t.id !== taskId);
+      saveStorage('sf_tasks', state.tasks);
+      renderTasks();
+      renderKPIs();
+      renderSidebarSubjects();
+      showToast('已刪除任務');
+    }
+
+    function openTaskModal(taskId = null) {
+      state.editingTaskId = taskId;
+      const modal = document.getElementById('task-modal');
+      const titleEl = document.getElementById('task-modal-title');
+      const titleInput = document.getElementById('task-title-input');
+      const subSelect = document.getElementById('task-subject-select');
+      const prioSelect = document.getElementById('task-priority-select');
+      const dateInput = document.getElementById('task-duedate-input');
+
+      subSelect.innerHTML = INITIAL_SUBJECTS.map(
+        (s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`
+      ).join('');
+
+      if (taskId) {
+        const target = state.tasks.find((t) => t.id === taskId);
+        if (target) {
+          titleEl.textContent = '編輯學習任務';
+          titleInput.value = target.title;
+          subSelect.value = target.subjectId;
+          prioSelect.value = target.priority;
+          dateInput.value = target.dueDate;
+        }
+      } else {
+        titleEl.textContent = '新增目標任務';
+        titleInput.value = '';
+        subSelect.value = state.selectedSubjectId === 'all' ? 'sub-web' : state.selectedSubjectId;
+        prioSelect.value = 'medium';
+        dateInput.value = '2026-12-12';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      titleInput.focus();
+    }
+
+    function closeTaskModal() {
+      const modal = document.getElementById('task-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.editingTaskId = null;
+    }
+
+    function saveTask(event) {
+      event.preventDefault();
+      const title = document.getElementById('task-title-input').value.trim();
+      const subjectId = document.getElementById('task-subject-select').value;
+      const priority = document.getElementById('task-priority-select').value;
+      const dueDate = document.getElementById('task-duedate-input').value;
+
+      if (!title) return;
+
+      if (state.editingTaskId) {
+        state.tasks = state.tasks.map((t) =>
+          t.id === state.editingTaskId ? { ...t, title, subjectId, priority, dueDate } : t
+        );
+        showToast('已更新目標任務');
+      } else {
+        state.tasks.unshift({
+          id: 't-' + Date.now(),
+          title,
+          subjectId,
+          priority,
+          dueDate,
+          completed: false
+        });
+        showToast('已新增目標任務');
+      }
+
+      saveStorage('sf_tasks', state.tasks);
+      closeTaskModal();
+      renderTasks();
+      renderKPIs();
+      renderSidebarSubjects();
+    }
+
+    // ==========================================
+    // 5. 番茄鐘計時器 (Pomodoro Timer)
+    // ==========================================
+    function formatSeconds(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function switchPomoMode(mode) {
+      clearInterval(pomoIntervalId);
+      state.isRunning = false;
+      state.pomoMode = mode;
+      state.secondsLeft = mode === 'focus' ? 25 * 60 : 5 * 60;
+      renderPomodoro();
+    }
+
+    function togglePomoTimer() {
+      if (state.isRunning) {
+        clearInterval(pomoIntervalId);
+        state.isRunning = false;
+        renderPomodoro();
+        return;
+      }
+
+      state.isRunning = true;
+      renderPomodoro();
+
+      pomoIntervalId = setInterval(() => {
+        if (state.secondsLeft > 1) {
+          state.secondsLeft -= 1;
+          renderPomodoro();
+        } else {
+          clearInterval(pomoIntervalId);
+          state.isRunning = false;
+          if (state.pomoMode === 'focus') {
+            state.completedPomodoros += 1;
+            saveStorage('sf_pomo_count', state.completedPomodoros);
+            state.pomoMode = 'break';
+            state.secondsLeft = 5 * 60;
+            showToast('🎉 完成 25 分鐘專注！已自動切換至 5 分鐘休息。');
+          } else {
+            state.pomoMode = 'focus';
+            state.secondsLeft = 25 * 60;
+            showToast('⏰ 休息結束！準備開始下一輪 25 分鐘專注。');
+          }
+          renderPomodoro();
+          renderKPIs();
+        }
+      }, 1000);
+    }
+
+    function resetPomoTimer() {
+      clearInterval(pomoIntervalId);
+      state.isRunning = false;
+      state.secondsLeft = state.pomoMode === 'focus' ? 25 * 60 : 5 * 60;
+      renderPomodoro();
+    }
+
+    function renderPomodoro() {
+      const clockEl = document.getElementById('pomo-clock');
+      const labelEl = document.getElementById('pomo-mode-label');
+      const boxEl = document.getElementById('pomo-display-box');
+      const barEl = document.getElementById('pomo-progress-bar');
+      const btnFocus = document.getElementById('btn-mode-focus');
+      const btnBreak = document.getElementById('btn-mode-break');
+      const btnToggle = document.getElementById('btn-pomo-toggle');
+      const toggleText = document.getElementById('pomo-toggle-text');
+      const badgeEl = document.getElementById('pomo-badge');
+
+      const totalSecs = state.pomoMode === 'focus' ? 25 * 60 : 5 * 60;
+      const pct = Math.min(100, Math.max(0, ((totalSecs - state.secondsLeft) / totalSecs) * 100));
+
+      clockEl.textContent = formatSeconds(state.secondsLeft);
+      barEl.style.width = `${pct}%`;
+      badgeEl.textContent = `已完成 ${state.completedPomodoros} 輪`;
+
+      document.getElementById('sidebar-pomo-count').textContent = `${state.completedPomodoros} 顆番茄`;
+      document.getElementById('sidebar-pomo-mins').textContent = `約 ${state.completedPomodoros * 25} 分鐘深度學習時間`;
+
+      if (state.pomoMode === 'focus') {
+        labelEl.textContent = 'FOCUS TIME · 保持專注';
+        clockEl.className = 'text-5xl font-extrabold tracking-tight font-mono text-rose-600 dark:text-rose-400';
+        boxEl.className = 'py-7 px-4 rounded-2xl border text-center mb-5 transition-colors bg-rose-50/70 dark:bg-rose-950/20 border-rose-200/70 dark:border-rose-900/50';
+        barEl.className = 'h-full bg-rose-500 transition-all duration-500 rounded-full';
+        btnFocus.className = 'py-1.5 text-xs font-semibold rounded-lg transition-all bg-rose-600 text-white shadow-sm';
+        btnBreak.className = 'py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      } else {
+        labelEl.textContent = 'BREAK TIME · 休息一下';
+        clockEl.className = 'text-5xl font-extrabold tracking-tight font-mono text-emerald-600 dark:text-emerald-400';
+        boxEl.className = 'py-7 px-4 rounded-2xl border text-center mb-5 transition-colors bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-900/50';
+        barEl.className = 'h-full bg-emerald-500 transition-all duration-500 rounded-full';
+        btnBreak.className = 'py-1.5 text-xs font-semibold rounded-lg transition-all bg-emerald-600 text-white shadow-sm';
+        btnFocus.className = 'py-1.5 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+      }
+
+      if (state.isRunning) {
+        toggleText.textContent = '暫停計時';
+        btnToggle.className = 'flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 shadow-sm transition-all';
+      } else {
+        toggleText.textContent = state.pomoMode === 'focus' ? '開始專注' : '開始休息';
+        btnToggle.className = `flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold text-white ${
+          state.pomoMode === 'focus' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+        } shadow-sm transition-all`;
+      }
+    }
+
+    // ==========================================
+    // 6. 筆記搜尋與新增
+    // ==========================================
+    function handleNoteQueryChange(query) {
+      state.noteQuery = query;
+      const headerInput = document.getElementById('header-search-input');
+      const noteInput = document.getElementById('note-search-input');
+      const clearBtn = document.getElementById('clear-note-search-btn');
+
+      if (headerInput && headerInput.value !== query) headerInput.value = query;
+      if (noteInput && noteInput.value !== query) noteInput.value = query;
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !query);
+      }
+      renderNotes();
+      renderKPIs();
+    }
+
+    function selectNoteTag(tag) {
+      state.selectedTag = tag;
+      renderNoteTags();
+      renderNotes();
+      renderKPIs();
+    }
+
+    function openNoteModal() {
+      const modal = document.getElementById('note-modal');
+      const subSelect = document.getElementById('note-subject-select');
+      subSelect.innerHTML = INITIAL_SUBJECTS.map(
+        (s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`
+      ).join('');
+      subSelect.value = state.selectedSubjectId === 'all' ? 'sub-web' : state.selectedSubjectId;
+      document.getElementById('note-title-input').value = '';
+      document.getElementById('note-content-input').value = '';
+      document.getElementById('note-tags-input').value = '';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('note-title-input').focus();
+    }
+
+    function closeNoteModal() {
+      const modal = document.getElementById('note-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveNote(event) {
+      event.preventDefault();
+      const title = document.getElementById('note-title-input').value.trim();
+      const subjectId = document.getElementById('note-subject-select').value;
+      const content = document.getElementById('note-content-input').value.trim();
+      const rawTags = document.getElementById('note-tags-input').value;
+
+      if (!title || !content) return;
+
+      const tags = rawTags
+        .split(/[,，\s]+/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      state.notes.unshift({
+        id: 'n-' + Date.now(),
+        title,
+        subjectId,
+        content,
+        tags: tags.length > 0 ? tags : ['學習筆記'],
+        updatedAt: '2026-12-08'
+      });
+
+      saveStorage('sf_notes', state.notes);
+      closeNoteModal();
+      renderNoteTags();
+      renderNotes();
+      renderKPIs();
+      showToast('已新增學習筆記');
+    }
+
+    // ==========================================
+    // 7. 畫面渲染函式 (Renderers)
+    // ==========================================
+    function getSubject(id) {
+      return INITIAL_SUBJECTS.find((s) => s.id === id) || INITIAL_SUBJECTS[0];
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderSidebarSubjects() {
+      const container = document.getElementById('sidebar-subjects');
+      const allActive = state.selectedSubjectId === 'all';
+      let html = `
+        <button onclick="selectSubject('all')" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
+          allActive
+            ? 'bg-slate-100 dark:bg-slate-800 font-semibold text-slate-900 dark:text-white'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
+        }">
+          <span>全部科目</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700">${state.tasks.length}</span>
+        </button>
+      `;
+
+      INITIAL_SUBJECTS.forEach((sub) => {
+        const active = state.selectedSubjectId === sub.id;
+        const pendingCount = state.tasks.filter((t) => t.subjectId === sub.id && !t.completed).length;
+        html += `
+          <button onclick="selectSubject('${sub.id}')" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
+            active
+              ? 'bg-slate-100 dark:bg-slate-800 font-semibold text-slate-900 dark:text-white'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
+          }">
+            <div class="flex items-center gap-2.5 truncate">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0 ${sub.dotClass}"></span>
+              <span class="truncate">${escapeHtml(sub.name)}</span>
+            </div>
+            ${pendingCount > 0 ? `<span class="text-xs text-slate-500 dark:text-slate-400">${pendingCount}</span>` : ''}
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function renderSubjectTabs() {
+      const container = document.getElementById('subject-tabs');
+      const allActive = state.selectedSubjectId === 'all';
+      let html = `
+        <button onclick="selectSubject('all')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+          allActive
+            ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+        }">全部科目</button>
+      `;
+
+      INITIAL_SUBJECTS.forEach((sub) => {
+        const active = state.selectedSubjectId === sub.id;
+        html += `
+          <button onclick="selectSubject('${sub.id}')" class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
+            active
+              ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-sm'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }">
+            <span class="w-2 h-2 rounded-full ${sub.dotClass}"></span>
+            <span>${escapeHtml(sub.name)}</span>
+          </button>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function getFilteredNotes() {
+      return state.notes.filter((note) => {
+        const matchSub = state.selectedSubjectId === 'all' || note.subjectId === state.selectedSubjectId;
+        const matchTag = state.selectedTag === 'all' || note.tags.includes(state.selectedTag);
+        const q = state.noteQuery.trim().toLowerCase();
+        const matchQuery =
+          !q ||
+          note.title.toLowerCase().includes(q) ||
+          note.content.toLowerCase().includes(q) ||
+          note.tags.some((t) => t.toLowerCase().includes(q));
+        return matchSub && matchTag && matchQuery;
+      });
+    }
+
+    function renderKPIs() {
+      const filteredTasks =
+        state.selectedSubjectId === 'all'
+          ? state.tasks
+          : state.tasks.filter((t) => t.subjectId === state.selectedSubjectId);
+
+      const totalTasks = filteredTasks.length;
+      const doneTasks = filteredTasks.filter((t) => t.completed).length;
+      const rate = totalTasks === 0 ? 0 : Math.round((doneTasks / totalTasks) * 100);
+
+      const loggedHours =
+        state.selectedSubjectId === 'all'
+          ? INITIAL_SUBJECTS.reduce((sum, s) => sum + s.loggedHours, 0)
+          : getSubject(state.selectedSubjectId).loggedHours;
+
+      const goalHours =
+        state.selectedSubjectId === 'all'
+          ? INITIAL_SUBJECTS.reduce((sum, s) => sum + s.weeklyGoalHours, 0)
+          : getSubject(state.selectedSubjectId).weeklyGoalHours;
+
+      const hourPct = Math.min(100, Math.round((loggedHours / goalHours) * 100));
+      const matchedNotesCount = getFilteredNotes().length;
+
+      document.getElementById('kpi-grid').innerHTML = `
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="text-sm font-medium text-slate-500 dark:text-slate-400">今日任務完成進度</div>
+          <div class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-2xl font-bold">${doneTasks} / ${totalTasks}</span>
+            <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">(${rate}%)</span>
+          </div>
+          <div class="mt-3 h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-blue-600 dark:bg-blue-500 rounded-full transition-all duration-300" style="width: ${rate}%"></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="text-sm font-medium text-slate-500 dark:text-slate-400">本週累計學習時數</div>
+          <div class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-2xl font-bold">${loggedHours} hrs</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">/ 目標 ${goalHours} hrs</span>
+          </div>
+          <div class="mt-3 h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div class="h-full bg-violet-600 dark:bg-violet-500 rounded-full transition-all duration-300" style="width: ${hourPct}%"></div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="text-sm font-medium text-slate-500 dark:text-slate-400">番茄鐘專注輪數</div>
+          <div class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-2xl font-bold">${state.completedPomodoros} 輪</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">(${state.completedPomodoros * 25} 分鐘)</span>
+          </div>
+          <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">每輪 25 分鐘專注 + 5 分鐘休息</p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+          <div class="text-sm font-medium text-slate-500 dark:text-slate-400">符合條件筆記數</div>
+          <div class="mt-2.5 flex items-baseline gap-2">
+            <span class="text-2xl font-bold">${matchedNotesCount} 篇</span>
+            <span class="text-xs text-slate-500 dark:text-slate-400">共 ${state.notes.length} 篇筆記</span>
+          </div>
+          <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">支援關鍵字、科目與標籤即時過濾</p>
+        </div>
+      `;
+    }
+
+    function renderWeeklyChart() {
+      const container = document.getElementById('weekly-chart-container');
+      if (!container) return;
+      const maxVal = 5;
+      const textColor = state.darkMode ? '#94a3b8' : '#64748b';
+      const gridColor = state.darkMode ? '#1e293b' : '#e2e8f0';
+
+      const barsHtml = WEEKLY_HOURS.map((item) => {
+        const heightPct = Math.min(100, Math.round((item.hours / maxVal) * 100));
+        return `
+          <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
+            <span class="text-xs font-semibold text-slate-700 dark:text-slate-300 opacity-90">${item.hours}h</span>
+            <div class="w-full max-w-[38px] bg-slate-100 dark:bg-slate-800 rounded-t-lg h-36 flex items-end overflow-hidden">
+              <div class="w-full bg-blue-600 dark:bg-blue-500 group-hover:bg-blue-500 dark:group-hover:bg-blue-400 rounded-t-lg transition-all duration-500" style="height: ${heightPct}%"></div>
+            </div>
+            <span class="text-xs font-medium" style="color: ${textColor}">${item.day}</span>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="h-48 pt-2 pb-1 px-2 border-b flex items-end justify-between gap-2 sm:gap-4" style="border-color: ${gridColor}">
+          ${barsHtml}
+        </div>
+      `;
+
+      // 更新右側科目目標摘要
+      const summaryEl = document.getElementById('subject-goal-summary');
+      summaryEl.innerHTML = INITIAL_SUBJECTS.map((sub) => {
+        const pct = Math.min(100, Math.round((sub.loggedHours / sub.weeklyGoalHours) * 100));
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${sub.dotClass}"></span>
+                ${escapeHtml(sub.name)}
+              </span>
+              <span class="text-slate-500 dark:text-slate-400">${sub.loggedHours}/${sub.weeklyGoalHours}h (${pct}%)</span>
+            </div>
+            <div class="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${sub.barClass} rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTasks() {
+      document.querySelectorAll('.task-filter-btn').forEach((btn) => {
+        const active = btn.dataset.filter === state.taskFilter;
+        btn.className = `task-filter-btn px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+          active
+            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+        }`;
+      });
+
+      const list = state.tasks.filter((t) => {
+        const matchSub = state.selectedSubjectId === 'all' || t.subjectId === state.selectedSubjectId;
+        const matchStatus =
+          state.taskFilter === 'all' ||
+          (state.taskFilter === 'completed' && t.completed) ||
+          (state.taskFilter === 'pending' && !t.completed);
+        return matchSub && matchStatus;
+      });
+
+      const container = document.getElementById('task-list-container');
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">目前沒有符合條件的任務</p>
+            <button onclick="openTaskModal()" class="mt-3 inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-blue-600 text-white hover:bg-blue-700">
+              + 新增任務
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const priorityMap = {
+        high: '<span class="px-2 py-0.5 text-xs font-medium rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400">高優先</span>',
+        medium: '<span class="px-2 py-0.5 text-xs font-medium rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">中優先</span>',
+        low: '<span class="px-2 py-0.5 text-xs font-medium rounded-md bg-slate-500/15 text-slate-600 dark:text-slate-400">低優先</span>'
+      };
+
+      container.innerHTML = list
+        .map((task) => {
+          const sub = getSubject(task.subjectId);
+          return `
+            <div class="flex items-start sm:items-center justify-between gap-3 p-3.5 rounded-xl border transition-all ${
+              task.completed
+                ? 'bg-slate-50/70 dark:bg-slate-800/30 border-slate-200/70 dark:border-slate-800/70 opacity-75'
+                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600'
+            }">
+              <div class="flex items-start gap-3 min-w-0">
+                <input
+                  type="checkbox"
+                  ${task.completed ? 'checked' : ''}
+                  onchange="toggleTaskComplete('${task.id}')"
+                  class="mt-1 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                />
+                <div class="min-w-0 space-y-1.5">
+                  <p class="text-sm font-medium leading-snug break-words ${
+                    task.completed ? 'line-through text-slate-400 dark:text-slate-500' : ''
+                  }">${escapeHtml(task.title)}</p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 text-xs font-medium rounded-md border ${sub.badgeClass}">${escapeHtml(sub.name)}</span>
+                    ${priorityMap[task.priority] || priorityMap.medium}
+                    <span class="text-xs text-slate-500 dark:text-slate-400">截止：${escapeHtml(task.dueDate)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openTaskModal('${task.id}')" class="px-2 py-1 text-xs rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800">編輯</button>
+                <button onclick="deleteTask('${task.id}')" class="px-2 py-1 text-xs rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-slate-800">刪除</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderNoteTags() {
+      const tagSet = new Set();
+      state.notes.forEach((n) => n.tags.forEach((t) => tagSet.add(t)));
+      const tags = ['all', ...Array.from(tagSet)];
+
+      document.getElementById('note-tags-bar').innerHTML = tags
+        .map((tag) => {
+          const active = state.selectedTag === tag;
+          return `
+            <button onclick="selectNoteTag('${escapeHtml(tag)}')" class="px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap border transition-colors ${
+              active
+                ? 'bg-blue-600 text-white border-blue-600'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+            }">${tag === 'all' ? '全部標籤' : '#' + escapeHtml(tag)}</button>
+          `;
+        })
+        .join('');
+    }
+
+    function renderNotes() {
+      const filtered = getFilteredNotes();
+      const grid = document.getElementById('notes-grid');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+            <p class="text-sm text-slate-500 dark:text-slate-400">找不到符合條件的筆記，試試其他關鍵字或標籤吧！</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((note) => {
+          const sub = getSubject(note.subjectId);
+          return `
+            <article class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:border-blue-400 dark:hover:border-blue-600 transition-all flex flex-col justify-between space-y-3">
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2 py-0.5 text-xs font-medium rounded-md border ${sub.badgeClass}">${escapeHtml(sub.name)}</span>
+                  <span class="text-xs text-slate-400">${escapeHtml(note.updatedAt)}</span>
+                </div>
+                <h3 class="font-bold text-sm leading-snug">${escapeHtml(note.title)}</h3>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${escapeHtml(note.content)}</p>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                ${note.tags
+                  .map(
+                    (t) => `<button onclick="selectNoteTag('${escapeHtml(t)}')" class="px-2 py-0.5 text-[11px] rounded-md bg-slate-200/70 dark:bg-slate-700/70 text-slate-700 dark:text-slate-300 hover:bg-blue-500/20">#${escapeHtml(t)}</button>`
+                  )
+                  .join('')}
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      renderSidebarSubjects();
+      renderSubjectTabs();
+      renderKPIs();
+      renderWeeklyChart();
+      renderTasks();
+      renderPomodoro();
+      renderNoteTags();
+      renderNotes();
+    }
+
+    // 支援 ESC 鍵關閉彈窗或手機側邊欄
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeTaskModal();
+        closeNoteModal();
+        toggleMobileMenu(false);
+      }
+    });
+
+    // 初始化頁面
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      switchNav('dashboard');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
